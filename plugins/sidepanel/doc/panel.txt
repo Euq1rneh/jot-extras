@@ -1,0 +1,34 @@
+PANEL
+Shows the files below the working folder as a tree, beside the text.
+
+START IT
+Put the folder panel in the plugins folder, and this line in settings.lua:
+	jot.plugin("panel")
+Then start Jot again. It has no options.
+
+COMMANDS
+	:panel              opens and closes it
+	:panel_focus        goes to it, and opens it if needed
+It follows the working folder (:cd).
+
+KEYS IN THE PANEL
+	Up  Down            choose (so do PageUp, PageDown, Home and End)
+	Enter or a click    opens or closes a folder, or opens a file
+	Right               opens the folder
+	Left                closes the folder, or goes to the folder that this is in
+	%                   makes a new file in the selected folder, or beside the selected file
+	d                   makes a new folder there
+	R                   renames it, or moves it when the name has a folder in it, like ../notes.txt
+	D                   deletes it, after you answer y. A folder goes with everything in it, and there is no way back
+	r                   reads the folders again
+	Esc                 goes back to the text, the panel stays open
+A "+" stands before a closed folder, a "-" before an open one. Folders come first.
+
+WHAT CHANGES ON THE DISK
+What is added, removed or renamed in the open folders shows up by itself within a second or so, also when another program
+does it. Some network drives do not tell when a folder has changed: there, press r.
+
+SHORTCUTS
+In keybindings.lua, with the keys you like:
+	jot.map("ctrl+b", ":panel<CR>")
+	jot.map("ctrl+shift+b", ":panel_focus<CR>")

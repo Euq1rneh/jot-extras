@@ -1,0 +1,65 @@
+FINDER
+Finds files by their name and text inside of them, in a window that looks like Telescope for Neovim. You type at the
+bottom, the best result is right above that, and the preview is on the right when Jot is at least 80 columns wide.
+
+	[Start it](*start*)
+	[Finding a file](*files*)
+	[Finding text in the files](*grep*)
+	[Keys](*keys*)
+	[Options and shortcuts](*options*)
+	[Adding a part of your own](*parts*)
+	[Its window in another plugin](*pick*)
+
+START IT *start*
+Put the folder finder in the plugins folder, and this line in settings.lua:
+	jot.plugin("finder")
+Then start Jot again. The line can have [options](*options*).
+
+FINDING A FILE *files*
+	:find               the files below the working folder (:cd changes it)
+	:find view          starts with that name
+	:find files grep    a file with grep in its name, because :find grep is the search
+A part of the name is enough, also with letters left out: vwrs finds view.rs. Several words match in any order, and a
+capital letter finds only a capital letter.
+	^src                starts with src
+	.rs$                ends with .rs
+	!test               does not have test in it
+Hidden files and those that .gitignore names are left out, see [Options](*options*).
+
+FINDING TEXT IN THE FILES *grep*
+	:find grep          lists the lines while you type, with the file at that line in the preview
+	:find grep word     starts with that word
+What you type is a pattern as in /word, also with ignorecase and smartcase: for a ( or a . itself type \( or \.
+The numbers next to it say how many lines were found and how many files were searched. It searches what is saved, and
+stops at 10000 lines. Files over 10 MB and those that are not text are left out too.
+
+KEYS *keys*
+	Up  Down            choose (so do Ctrl+P, Ctrl+N and the wheel)
+	PageUp  PageDown    a whole page
+	Enter               opens the file, at the line that was found; so does a click
+	Esc                 closes the window; so does a click beside it
+
+OPTIONS AND SHORTCUTS *options*
+To find hidden files too, and those that .gitignore names, the line in settings.lua is:
+	jot.plugin("finder", { hidden = true, ignored = true })
+In keybindings.lua:
+	jot.map("ctrl+p", ":find<CR>")
+	jot.map("ctrl+shift+f", ":find grep<CR>")
+
+ADDING A PART OF YOUR OWN *parts*
+The word after :find names a part, like files and grep. For :find branches, make a file branches.lua in the folder of the
+finder:
+	return function(typed)           -- what was typed after the name of the part
+		local r = jot.run({ "git", "branch", "--format=%(refname:short)" })
+		if r.code ~= 0 then error(r.err, 0) end
+		local item = require("finder").pick("Branches", jot.lines(r.out:gsub("\n$", "")), typed)
+		if item then jot.run({ "git", "switch", item.text }) end
+	end
+Then name it in the table parts in init.lua:
+	branches = require("branches"),
+and type :plugin finder reload
+
+ITS WINDOW IN ANOTHER PLUGIN *pick*
+	require("finder").pick("Title", list, "typed")
+lets you choose from a list (jot.files, jot.grep or jot.lines) and gives the item, or nil after Esc. The last argument is
+what is typed at the start, and can be left out. It works in a command, a shortcut or jot.on.
