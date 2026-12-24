@@ -4,14 +4,18 @@ Allows you to warp from workspace to workspace
 START IT
 Put the folder warp in the plugins folder, and this line in settings.lua:
 	jot.plugin("warp")
+if you want warp to save the files you had open in each workspace add the buffers flag
+	jot.plugin("warp", {buffers = true}) 
 Then source settings.lua. It has no options.
 
 COMMANDS
-	:warp show          opens the list
+	:warpShow           opens the list
 	:warp 2             goes to the second folder: it becomes the working folder, as with :cd
-	:warp add           adds a folder. Enter takes the working folder, or type another one
-	:warp remove 2      removes the second one
-	:warp swap 1 3      swaps the first and the third
+	:warpAdd            adds a folder. Enter takes the working folder, or type another one
+	:warpRemove 2       removes the second one
+	:warpSwap 1 3       swaps the first and the third
+	:warpReset			deletes all warps
+	
 Write a full path when you add a folder, or one that starts with ~/. Your open files stay open when you warp.
 
 KEYS IN THE LIST
