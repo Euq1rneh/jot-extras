@@ -85,7 +85,7 @@ function draw(w)
 end
 
 function draw_ui()
-	local w = jot.window({ cols = 60, rows = 10, title = "Warps", title_pos = "left", padding = { 0, 1 }, footer = "Enter: warp  Alt+ ↑↓: move  r: remove", footer_pos = "right" })
+	local w = jot.window({ cols = 60, rows = 10, title = "Warps", title_pos = "left", padding = { 0, 1 }, footer = "Enter: warp  Alt+ ↑↓: swap  r: remove", footer_pos = "right" })
 	draw(w)
 
 	local at = 1
