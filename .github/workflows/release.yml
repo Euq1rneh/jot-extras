@@ -9,11 +9,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # needed to see the previous tag
       - run: |
           mkdir dist
           (cd themes && zip -r ../dist/themes.zip .)
           cd plugins
           for p in */; do zip -r "../dist/${p%/}.zip" "$p"; done
-      - run: gh release create "$GITHUB_REF_NAME" dist/*.zip --generate-notes
+      - run: |
+          prev=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)
+          notes="First release"
+          if [ -n "$prev" ]; then
+            changed=$(git diff --name-only "$prev" HEAD -- themes plugins |
+              awk -F/ '{print ($1=="plugins" ? $2 : $1)}' | sort -u | sed 's/^/- /')
+            notes=$(printf 'Changed since %s:\n%s' "$prev" "${changed:-- nothing}")
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/*.zip --notes "$notes" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
