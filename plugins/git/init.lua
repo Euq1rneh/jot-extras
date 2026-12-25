@@ -8,6 +8,8 @@
 local graph = require("graph")
 local repo = require("utils")
 
+local diff_colors = { ["+"] = "#50fa7b", ["-"] = "#ff5555", ["@"] = "#8be9fd" }
+
 function darkenHex(hex, amount)
 	amount = amount or 0.2
 
@@ -105,6 +107,29 @@ function refresh_files(stage, unstage)
 	return staged, unstaged
 end
 
+function populate_diff(window, file, staged)
+	if not file then
+		window:set("")
+		window:put(1, "center", "No file selected", "comment")
+		return
+	end
+	local out, err = repo.get_diff(file, staged)
+	if not out then return window:set("E-git: " .. err) end
+
+	out = out:match("\n(@@.*)") or out         -- without Git's lines about the file
+	local lines, colors = {}, {}
+	for line in out:gmatch("([^\n]*)\n") do
+		if #lines == 1000 then                 -- a huge diff would be slow
+			lines[#lines + 1] = "..."
+			break
+		end
+		lines[#lines + 1] = line
+		colors[#lines] = diff_colors[line:sub(1, 1)]
+	end
+	window:set(lines)
+	for i, color in pairs(colors) do window:color(i, 1, #lines[i], color) end
+end
+
 function build_window()
 	local background = jot.window({title = "Git Panel", border = "rounded", padding = { 1, 2 }, colors = { background = bk_color, border = bk_color } })
 	local stage = jot.window({ parent = background, title = "Staged", title_pos = "center" }) --add branch name in title
@@ -136,45 +161,46 @@ function build_window()
 	populate_commits(commits)
 	local staged, unstaged = refresh_files(stage, unstage)
 	local active, at = nil, 1
-	
-	
+	local shown = nil                          -- what the diff shows now
+
 	while true do
 		local files = active == stage and staged or active == unstage and unstaged or {}
 		at = math.max(math.min(at, #files), 1)
 		stage:select()
 		unstage:select()
-		if files[at] then
-			active:select(at)
+		if files[at] then active:select(at) end
+
+		local wanted = files[at] and (active == stage and "staged " or "unstaged ") .. files[at].path or ""
+		if wide and shown ~= wanted then
+			populate_diff(diff, files[at], active == stage)
+			shown = wanted
 		end
-		
-		
+
 		local ev = jot.wait(table.unpack(windows))
 		if ev.key == "escape" or ev.outside or ev.closed then return end
-		
-		if ev.key == "c" then 
-			open_commit_window() 
+
+		if ev.key == "down" then at = at + 1 end
+		if ev.key == "up" then at = at - 1 end
+		if ev.key == "s" and #staged ~= 0 then active, at = stage, 1 end
+		if ev.key == "u" and #unstaged ~= 0 then active, at = unstage, 1 end
+
+		if ev.key == "c" then
+			open_commit_window()
 			populate_commits(commits)
-			staged, unstaged = refresh_files(stage, unstage)      
-		end
-		if ev.key == "s" and #staged ~= 0 then
-			active, at = stage, 1
-		end
-		if ev.key == "u" and #unstaged ~= 0 then
-			active,  at = unstage, 1
+			staged, unstaged = refresh_files(stage, unstage)
+			shown = nil                        -- read the diff again
 		end
 		if ev.key == "enter" and files[at] then
 			local move = active == stage and repo.unstage or repo.stage
 			local result = move(files[at].path)
-			if result.code ~= 0 then 
-				jot.print("E-git: ".. result.err)
-			end
-			
+			if result.code ~= 0 then jot.print("E-git: " .. result.err) end
 			staged, unstaged = refresh_files(stage, unstage)
+			shown = nil
 		end
 		if ev.key == "P" then
 			jot.print("Pushing...")
-			local result = repo.push()				
-			jot.print(result == 0 and "Pushed" or "E-git: " .. result.err)
+			local result = repo.push()
+			jot.print(result == 0 and "Pushed" or "E-git: " .. result)
 		end
 	end
 end

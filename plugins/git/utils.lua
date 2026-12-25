@@ -32,7 +32,7 @@ function Module.get_commits()
 end
 
 function Module.get_status()
-	local result = jot.run({ git_path, "status", "--porcelain", "--no-renames", "-z" })
+	local result = jot.run({ git_path, "status", "--porcelain", "--no-renames", "-uall" ,"-z" })
 	if result.code ~= 0 then 
 		return nil, result.err 
 	end
@@ -74,6 +74,21 @@ function Module.push()
 	end
 	
 	return 0
+end
+
+function Module.get_diff(file, staged)
+	local result
+	if file.kind == "?" then                 -- a new file: Git has nothing to compare it with
+		local top = jot.run({ git_path, "rev-parse", "--show-toplevel" }).out:gsub("[\r\n]+$", "")
+		result = jot.run({ git_path, "-C", top, "diff", "--no-index", "--", "/dev/null", file.path })
+		if result.code > 1 then return nil, result.err end      -- 1 only means "different" here
+	else
+		local args = { git_path, "diff", "--no-ext-diff", "--", ":(top,literal)" .. file.path }
+		if staged then table.insert(args, 3, "--cached") end
+		result = jot.run(args)
+		if result.code ~= 0 then return nil, result.err end
+	end
+	return result.out
 end
 
 return Module
