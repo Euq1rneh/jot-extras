@@ -1,0 +1,24 @@
+GIT
+The Git commands you need most, in Jot's working folder (:pwd shows it, :cd changes it).
+
+START IT
+Put the folder git in the plugins folder, and this line in settings.lua:
+	jot.plugin("git")
+Then start Jot again.
+
+COMMANDS
+	:git add       stages all changes in this folder
+	:git commit    asks for a message and commits what is staged
+	:git status    these three show their output in the terminal panel
+	:git diff      all changes since the last commit
+	:git log       the last 50 commits
+
+OPTIONS
+Only if git is not on the PATH, the line in settings.lua says where it is:
+	jot.plugin("git", { program = [[C:\path\to\git.exe]] })
+
+SHORTCUTS
+In keybindings.lua, for example:
+	jot.map("ctrl+shift+g a", ":git add<CR>")
+	jot.map("ctrl+shift+g c", ":git commit<CR>")
+	jot.map("ctrl+shift+g s", ":git status<CR>")
