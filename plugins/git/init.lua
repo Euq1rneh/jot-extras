@@ -171,10 +171,10 @@ function build_window()
 			
 			staged, unstaged = refresh_files(stage, unstage)
 		end
-		if ev.key == "shift+p" then
+		if ev.key == "P" then
 			jot.print("Pushing...")
-			local result = repo.push()
-			jot.print(result.code == 0 and "Pushed" or "E-git: " .. result.err)
+			local result = repo.push()				
+			jot.print(result == 0 and "Pushed" or "E-git: " .. result.err)
 		end
 	end
 end
