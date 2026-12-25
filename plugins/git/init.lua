@@ -131,7 +131,7 @@ function populate_diff(window, file, staged)
 end
 
 function build_window()
-	local background = jot.window({title = "Git Panel", border = "rounded", padding = { 1, 2 }, colors = { background = bk_color, border = bk_color } })
+	local background = jot.window({title = "Git Panel:" .. repo.get_name(), border = "rounded", padding = { 1, 2 }, colors = { background = bk_color } })
 	local stage = jot.window({ parent = background, title = "Staged", title_pos = "center" }) --add branch name in title
 	local unstage = jot.window({ parent = background, title = "Unstaged", title_pos = "center" })
 	local commits = jot.window({parent = background, title = "Commits for branch ".. repo.get_branch(), title_pos = "left"})
@@ -206,55 +206,3 @@ function build_window()
 end
 
 jot.command("git", build_window)
-
--- -- Runs Git out of sight and gives back what it said; Jot goes on meanwhile. If Git fails, the command bar shows why.
--- local function git(...)
--- 	local r = jot.run({ program, ... })
--- 	if r.code ~= 0 then
--- 		local said = (r.err .. " " .. r.out):gsub("%s+", " ")
--- 		error(said:find("%S") and said or "exit code " .. r.code, 0)
--- 	end
--- 	return r.out
--- end
-
--- -- Runs Git in the terminal panel. The panel uses PowerShell on Windows, which needs the & to run a quoted path.
--- local function terminal(args)
--- 	local quoted
--- 	if os.getenv("OS") == "Windows_NT" then
--- 		quoted = "& '" .. program:gsub("'", "''") .. "'"
--- 	else
--- 		quoted = "'" .. program:gsub("'", "'\\''") .. "'"
--- 	end
--- 	jot.cmd("!" .. quoted .. " --no-pager " .. args)
--- end
-
--- local actions = {}
-
--- function actions.add()
--- 	git("add", ".")
--- 	jot.print("git: all changes in this folder are staged")
--- end
-
--- function actions.commit()
--- 	local changes = "\n" .. git("status", "--porcelain")
--- 	if not changes:find("\n[^ ?]") then                 -- the first column is what is staged
--- 		error("nothing is staged yet, :git add does that", 0)
--- 	end
--- 	local message = jot.ask("Commit message: ")
--- 	if message and message:find("%S") then
--- 		jot.print(git("commit", "-m", message))
--- 	else
--- 		jot.print("git: no message, nothing committed")
--- 	end
--- end
-
--- function actions.status() terminal("status") end
--- function actions.diff() terminal("diff HEAD") end
--- function actions.log() terminal("log --oneline -50") end
--- function actions.push() terminal("push")end
-
--- jot.command("git", function(arg)
--- 	local action = actions[arg]
--- 	if not action then error("usage: :git add, commit, push, status, diff or log", 0) end
--- 	action()
--- end)

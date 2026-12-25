@@ -6,6 +6,18 @@ function Module.setup(opts)
 	git_path = opts.program or "git"
 end
 
+function Module.get_name()
+	local result = jot.run({ git_path, "rev-parse", "--show-toplevel" })
+	if result.code ~= 0 then return nil, result.err end
+	return result.out:match("([^/\r\n]+)[\r\n]*$")
+end
+
+function Module.get_remote_name()
+	local result = jot.run({ git_path, "remote", "get-url", "origin" })
+	if result.code ~= 0 then return nil, result.err end      -- no origin
+	return (result.out:gsub("%s+$", ""):gsub("%.git$", ""):match("([^/:]+)$"))
+end
+
 function Module.get_branch()
 	local result = jot.run({git_path, "branch", "--show-current"})
 	
