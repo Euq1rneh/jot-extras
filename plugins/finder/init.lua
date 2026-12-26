@@ -6,8 +6,11 @@
 --
 -- Another plugin can let you pick from a list of its own, in a command:
 --     local item = require("finder").pick("Branches", jot.lines({ "main", "test" }))
+-- For a list of files without the preview:  pick("Themes", list, typed, { preview = false })
 
-local opts = ...
+local default_opts = {hidden = false, ignored = false}
+local opts = jot.merge(default_opts, ...)
+
 local M = {}
 
 -- One result, with ">" in front of the selected one. A text that is too long loses its start, because a path ends with
@@ -50,59 +53,69 @@ local function darkenHex(hex, amount)
 	return string.format("#%02X%02X%02X", r, g, b)
 end
 
--- Lets you choose from `list` (jot.files, jot.grep or jot.lines). Gives the item, or nil after Esc.
-function M.pick(title, list, typed)
+-- The results above the prompt and the preview beside them, or no preview when Jot is narrow or `preview` is false.
+local function layout(w, preview)
+	local size = jot.size()
+	w.background:move({ cols = size.cols * 7 // 10, rows = math.max(size.rows * 8 // 10, 6) })
+	-- the room inside it, with one cell on each side for the frames
+	local cols, rows = w.background.cols - 2, w.background.rows - 2
+	local wide = preview and size.cols >= 80
+	local gap = 1    -- empty columns between the results and the preview
+	local left = wide and (cols - 2 - gap) // 2 or cols
+	w.names:move({ x = 1, y = 1, cols = left, rows = math.max(rows - 3, 1) })
+	w.prompt:move({ x = 1, y = rows, cols = left })
+	if not wide then
+		if w.preview then w.preview:close() end
+		w.preview = nil
+		return
+	end
+	w.preview = w.preview or jot.window({ parent = w.background, title = "File Preview", title_pos = "center" })
+	w.preview:move({ x = left + 3 + gap, y = 1, cols = cols - left - 2 - gap, rows = rows })
+end
+
+local function open_windows(title, typed)
 	local bk_color = darkenHex(jot.color.background)
 	local background = jot.window({ border = "rounded", padding = { 1, 2 }, colors = { background = bk_color, border = bk_color } })
 	local names = jot.window({ parent = background, title = "Results", title_pos = "center" })
 	local prompt = jot.window({ parent = background, rows = 1, title = title, title_pos = "center" })
 	-- between the "> " of the prompt and its count
 	local input = jot.window({ parent = prompt, x = 2, y = 0, input = typed or "", border = "none" })
+	return { background = background, names = names, prompt = prompt, input = input }
+end
 
-	local preview
-	local at, top, opening = 1, 1, false
+-- Fills the windows. The best item is in the last row.
+local function draw(w, count, items, item)
+	w.prompt:set("")
+	w.prompt:put(1, 1, ">", "keyword")
+	w.prompt:put(1, "right", count, "comment")
+	w.input:move({ cols = math.max(w.prompt.cols - 3 - #count, 1) })
 
-	-- the results above the prompt and the preview beside them, or no preview when Jot is narrow
-	local function layout()
-		local size = jot.size()
-		background:move({ cols = size.cols * 7 // 10, rows = math.max(size.rows * 8 // 10, 6) })
-		-- the room inside it, with one cell on each side for the frames
-		local cols, rows = background.cols - 2, background.rows - 2
-		local wide = list.files and size.cols >= 80
-		local gap = 1    -- empty columns between the results and the preview
-		local left = wide and (cols - 2 - gap) // 2 or cols
-		names:move({ x = 1, y = 1, cols = left, rows = math.max(rows - 3, 1) })
-		prompt:move({ x = 1, y = rows, cols = left })
-		if not wide then
-			if preview then preview:close() end
-			preview = nil
-			return
-		end
-		preview = preview or jot.window({ parent = background, title = "File Preview", title_pos = "center" })
-		preview:move({ x = left + 3 + gap, y = 1, cols = cols - left - 2 - gap, rows = rows })
+	local cols, rows = w.names.cols, w.names.rows
+	w.names:set("")
+	w.names:select(nil)
+	for i, it in ipairs(items) do
+		show(w.names, rows - i + 1, it, cols, it == item)
+		if it == item then w.names:select(rows - i + 1) end
 	end
+	if w.preview and item then w.preview:file(item.path, item.line) elseif w.preview then w.preview:set("") end
+end
 
-	layout()
-	list:query(input:text())
+-- Lets you choose from `list` (jot.files, jot.grep or jot.lines). Gives the item, or nil after Esc.
+-- With { preview = false } as `look` there is no preview.
+function M.pick(title, list, typed, look)
+	local preview = list.files and not (look and look.preview == false)
+	local w = open_windows(title, typed)
+	local at, top, opening = 1, 1, false
+	layout(w, preview)
+	list:query(w.input:text())
 	while true do
 		local found, total = list:count()
-		local cols, rows = names.cols, names.rows
+		local rows = w.names.rows
 		at = math.max(1, math.min(at, found))
 		top = math.max(at - rows + 1, math.min(top, at), 1)
-
-		local count = found .. " / " .. total .. (list:done() and "" or " ...")
-		prompt:set("")
-		prompt:put(1, 1, ">", "keyword")
-		prompt:put(1, "right", count, "comment")
-		input:move({ cols = math.max(prompt.cols - 3 - #count, 1) })
-
-		-- the best one is in the last row
 		local items = list:items(top, top + rows - 1)
 		local item = items[at - top + 1]
-		names:set("")
-		for i, it in ipairs(items) do show(names, rows - i + 1, it, cols, it == item) end
-		names:select(item and rows - (at - top))
-		if preview and item then preview:file(item.path, item.line) elseif preview then preview:set("") end
+		draw(w, found .. " / " .. total .. (list:done() and "" or " ..."), items, item)
 
 		-- Enter counts for what is typed, so it waits until the list is that far
 		if opening and list:ready() then
@@ -110,16 +123,22 @@ function M.pick(title, list, typed)
 			opening = false
 		end
 
-		local ev = jot.wait(input, names, list)
+		local ev = jot.wait(w.input, w.names, list)
 		if ev.key == "escape" or ev.outside then return nil end
 		if ev.key == "enter" then opening = true end
 		if ev.key == "up" or ev.key == "ctrl+p" then at = at + 1 end
 		if ev.key == "down" or ev.key == "ctrl+n" then at = at - 1 end
 		if ev.key == "pageup" then at = at + rows end
 		if ev.key == "pagedown" then at = at - rows end
-		if ev.wheel then at = at - ev.wheel end
+		if ev.wheel then 
+			if ev.wheel < 0 then 
+				at = at + 1
+			else 
+				at = at - 1
+			end
+		end
 		if ev.click and ev.line and items[rows - ev.line + 1] then return items[rows - ev.line + 1] end
-		if ev.size then layout() end
+		if ev.size then layout(w, preview) end
 		if ev.text then
 			list:query(ev.text)
 			at = 1

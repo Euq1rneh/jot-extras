@@ -1,24 +1,196 @@
 GIT
-The Git commands you need most, in Jot's working folder (:pwd shows it, :cd changes it).
+A panel for Git: see what changed, commit it, pull, push and merge branches. When a merge has conflicts, you solve them in the panel too.
+It works on the repository in Jot's working folder (:pwd shows it, :cd changes it).
 
-START IT
+	[Start it](*start*)                 the line for settings.lua
+	[The panel](*panel*)                its windows, and how to go from one to another
+	[Commit](*commit*)                   with an example
+	[Fetch, pull and push](*sync*)     with an example
+	[Merge a branch](*merge*)           with an example
+	[Solve conflicts](*conflicts*)          with an example
+	[All keys](*keys*)
+	[Shortcuts](*shortcuts*)                lines for keybindings.lua
+	[When something goes wrong](*problems*)
+
+START IT *start*
 Put the folder git in the plugins folder, and this line in settings.lua:
 	jot.plugin("git")
-Then start Jot again.
-
-COMMANDS
-	:git add       stages all changes in this folder
-	:git commit    asks for a message and commits what is staged
-	:git status    these three show their output in the terminal panel
-	:git diff      all changes since the last commit
-	:git log       the last 50 commits
-
-OPTIONS
-Only if git is not on the PATH, the line in settings.lua says where it is:
+	
+If Git is not on the PATH, the line says where it is:
 	jot.plugin("git", { program = [[C:\path\to\git.exe]] })
+	
+Then source the config
 
-SHORTCUTS
-In keybindings.lua, for example:
-	jot.map("ctrl+shift+g a", ":git add<CR>")
-	jot.map("ctrl+shift+g c", ":git commit<CR>")
-	jot.map("ctrl+shift+g s", ":git status<CR>")
+COMMANDS *commands*
+
+	:git             opens the panel. [Try it](:git)
+	:git staged      opens with the Staged
+	:git unstaged     Unstaged, where :git starts too
+	:git commits     in the commits
+	:git diff        in the diff
+	
+Example, for a repository in another folder:
+
+	:cd ~/projects/shop
+	:git
+
+THE PANEL *panel*
+
+	Staged       the files that go into the next commit
+	Unstaged     the other files that have changed
+	Commits      the commits of the branch, the newest first. A ◎ is a merge
+	Diff         the changes of the selected file or commit: + is new, - is gone
+	
+Tab goes to the next window and Shift+Tab to the one before, or click on one. The window that you are in has a colored frame. The keys that work are in the lower line of the panel.
+To go straight to a window, give it a key of your own: [Shortcuts](*shortcuts*).
+In a Jot of less than 80 columns the diff has no room beside the lists. It covers them while you are in it.
+
+COMMIT *commit*
+
+	Enter        in Unstaged: stages the selected file. In Staged: takes it out again
+	c            opens the window for the message
+	
+In that window Tab goes from the summary to the description, Ctrl+Enter commits, and Esc closes it without a commit.
+Example, you have changed cart.rs and notes.txt, and only want to commit cart.rs:
+
+	1. :git opens the panel, and you are in Unstaged
+	2. Up and Down select cart.rs. The diff shows what you have changed in it
+	3. Enter stages it: cart.rs goes to Staged, notes.txt stays in Unstaged
+	4. c, then type the summary: Round the total
+	5. Ctrl+Enter commits it. The new commit is at the top of the commits
+
+FETCH, PULL AND PUSH *sync*
+
+	f            fetch: gets the new commits of the server, but does not change your files
+	p            pull: gets them and merges them into your branch. You do not have to fetch before
+	P            push (Shift+P): sends your commits to the server
+	
+The panel never fetches by itself. When it opens it only asks the server if there is something new, and then says so in its title.
+The commits window counts what is left, as of the last fetch:
+
+	main ↑1 ↓2       1 commit to push and 2 to pull
+	
+A pull is a merge and not a rebase, whatever the settings of Git say.
+Example, somebody else has pushed two commits:
+
+	1. The title says: the server has new commits (f: fetch)
+	2. f gets them. They are at the top of the commits now, and your files are still the same:
+		Not pulled yet (p: pull)
+		0b96fd1  ↓ Add .gitignore
+		7c21e0a  ↓ Fix the receipt
+		In main
+		4b859b2  ● Round the total
+	3. Go to the commits with Tab. Up and Down select one, and the diff shows what it changes
+	4. p pulls them. ↓2 becomes ↓0
+	5. P pushes yours
+
+MERGE A BRANCH *merge*
+	m            shows the branches that have something your branch does not have
+The branch you select is merged into the branch you are on. The menu shows its commits, and if there will be conflicts. For the conflicts it needs Git 2.38 or newer.
+Example, you are on main and the branch feature/discounts is ready:
+
+	1. m asks: Which branch do you want to merge into main?
+	2. Up and Down select feature/discounts, and below you see what it does to main:
+		No conflicts: Git can merge it by itself
+
+		It brings 2 commits:
+		  ee03230 Print the receipt with discounts
+		  e51431f Give a discount for ten or more
+	3. Enter merges it. Esc closes the menu, and nothing has happened
+	
+Branches like origin/main are those of the server, as of the last fetch.
+
+SOLVE CONFLICTS *conflicts*
+Git merges by itself what was changed in different places. A conflict is a place that both branches have changed, so you have to say what is right. A red window lists the files:
+	Enter        solves them now
+	Esc          later. The panel says MERGING until you are done, also when you open it again
+	A            cancels the merge: everything is as it was before
+	
+The conflict takes the whole panel. Yours is the branch you are on, theirs is the one that comes in, and below them is what you get:
+
+	Left  Right       select yours or theirs
+	Enter             keeps the selected one
+	b                 keeps both, yours first
+	e                 opens the file there, to write it yourself
+	Up  Down          another conflict in this file
+	PageUp  PageDown  scroll, when it is longer than the window
+	u                 undoes your last choice
+	Tab               back to the lists. Enter on a red file comes back here
+	
+Example, both branches have changed how a total is counted:
+	Yours (main)                          Theirs (feature/discounts)
+	  if item.price < 0.0 {                 let price = discount(item);
+	      continue;                         sum += price;
+	  }
+	  sum += item.price;
+	1. Right selects theirs, and the result shows the function with their two lines
+	2. Enter keeps them, and the next conflict comes. Was that wrong? u brings the last one back
+	3. After the last one it asks: Finish merge? Enter commits the merge. Esc leaves it for later, then c finishes it
+	
+Example, you need a part of each:
+
+	1. e closes the panel and opens the file at the conflict. Git has marked both versions:
+		<<<<<<< HEAD
+		if item.price < 0.0 {
+		    continue;
+		}
+		sum += item.price;
+		=======
+		let price = discount(item);
+		sum += price;
+		>>>>>>> feature/discounts
+		
+	2. Write what is right, and remove the three lines of Git too:
+		if item.price < 0.0 {
+		    continue;
+		}
+		let price = discount(item);
+		sum += price;
+		
+	3. Save the file, open :git again and press Enter at the red window. The file is solved by hand now, and Enter says that it is ready
+When one side has deleted the file, or it is not a text, you can only keep one of the two as a whole.
+
+ALL KEYS *keys*
+
+	Tab  Shift+Tab    the next window, and the one before
+	Up  Down          select a file, a commit or a line
+	Enter             stage or unstage the file, or solve its conflicts
+	c                 commit, or finish the merge
+	f                 fetch
+	p                 pull
+	P                 push
+	m                 merge a branch
+	A                 cancel the merge
+	u                 undo the last choice in a conflict
+	Esc               close the panel. So does a click beside it
+	
+The keys of a conflict are in [Solve conflicts](*conflicts*).
+
+SHORTCUTS *shortcuts*
+In keybindings.lua, with the keys you like. The first one opens the panel:
+	jot.map("ctrl+shift+g g", ":git<CR>")
+These go straight to a window. They work in the panel, and from the text they open it there:
+
+	jot.map("alt+1", ":git staged<CR>")
+	jot.map("alt+2", ":git unstaged<CR>")
+	jot.map("alt+3", ":git commits<CR>")
+	jot.map("alt+4", ":git diff<CR>")
+	
+Other shortcuts do not work while the panel is open.
+
+WHEN SOMETHING GOES WRONG *problems*
+Some of these need the terminal.
+
+== has no upstream branch ==
+The branch is not on the server yet. Send it there once in the terminal, with its own name, and from then on P works:
+	:!git push -u origin feature/discounts
+	
+== Stopped, nothing was changed. First commit notes.txt ==
+Git would have to write over a file with changes that are in no commit. The panel has selected it: Enter stages it, c commits it, then pull or merge again.
+
+== notes.txt is not saved. Go on? ==
+You have typed something that is not in the file yet. Answer n, save it with :w, and try again. After y your text stays in Jot, but Git does not know about it.
+
+== Something about a password ==
+Git cannot ask for it in the panel. Push once in the terminal, so that Git can ask you and remember it:
+	:!git push
