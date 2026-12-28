@@ -5,13 +5,6 @@ Plugins and themes for the Jot text editor.
 Download them from the [latest release](https://github.com/Euq1rneh/jot-extras/releases/latest).
 There is one zip for each plugin, and `themes.zip` has all the themes.
 
-## Plugins
-
-| Plugin | What it does | Commands |
-|---|---|---|
-| `finder` | Finds files by name and text inside files, with a preview | `:find`, `:find grep`, `:find themes` |
-| `sidepanel` | A file tree beside the text | `:sidepanel`, `:sidepanel_focus` |
-
 ### Install a plugin
 
 1. Extract it into the `plugins` folder, next to your `settings.lua`.
