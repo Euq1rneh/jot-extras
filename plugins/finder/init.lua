@@ -1,5 +1,6 @@
 -- :find opens a file of the project by a part of its name. It looks like Telescope for Neovim: the prompt is at the
--- bottom, with the best match right above it, and the preview is on the right. :find grep finds text in the files.
+-- bottom, with the best match right above it, and the preview is on the right. :find grep finds text in the files,
+-- and :find file_grep in the file that is open.
 --
 -- In keybindings.lua:  jot.map("ctrl+p", ":find<CR>")
 -- In settings.lua, to see hidden files and those in .gitignore too:  jot.plugin("finder", { hidden = true, ignored = true })
@@ -14,12 +15,18 @@ local opts = jot.merge(default_opts, ...)
 local M = {}
 
 -- One result, with ">" in front of the selected one. A text that is too long loses its start, because a path ends with
--- the name of the file. A line of jot.grep starts with the path and loses its end.
+-- the name of the file. A line of jot.grep starts with the path and loses its end, and so does a line of a buffer, which has
+-- its number in front.
 local function show(window, line, item, cols, selected)
 	local prefix = selected and "> " or "  "
+	if item.line and not item.col then
+		prefix = prefix .. ("%5d │ "):format(item.line)
+		local _, tabs = item.text:gsub("\t", "")
+		cols = cols - tabs * (jot.opt.tabstop - 1)      -- a tab takes more than one column
+	end
 	local text, cut, last = item.text, 0, #item.text
 	local len = utf8.len(text) or #text
-	cols = cols - #prefix
+	cols = cols - utf8.len(prefix)
 	if len > cols and cols > 1 and item.line then
 		last = utf8.offset(text, cols) - 1
 		text = text:sub(1, last) .. "…"
@@ -30,6 +37,7 @@ local function show(window, line, item, cols, selected)
 	end
 	window:put(line, 1, prefix .. text)
 	if selected then window:color(line, 1, 1, "keyword") end
+	if #prefix > 2 then window:color(line, 3, #prefix, "comment") end
 	cut = cut - #prefix
 	for _, m in ipairs(item.matches) do
 		-- what is cut off, and the "…" itself, has no color
@@ -97,14 +105,20 @@ local function draw(w, count, items, item)
 		show(w.names, rows - i + 1, it, cols, it == item)
 		if it == item then w.names:select(rows - i + 1) end
 	end
-	if w.preview and item then w.preview:file(item.path, item.line) elseif w.preview then w.preview:set("") end
+	if not w.preview then return end
+	if not item then w.preview:set("")
+	elseif w.buf then w.preview:buf(w.buf, item.line)
+	else w.preview:file(item.path, item.line) end
 end
 
 -- Lets you choose from `list` (jot.files, jot.grep or jot.lines). Gives the item, or nil after Esc.
--- With { preview = false } as `look` there is no preview.
+-- With { preview = false } as `look` there is no preview. With { buf = buf } the list has the lines of that buffer, and the
+-- preview shows it.
 function M.pick(title, list, typed, look)
-	local preview = list.files and not (look and look.preview == false)
+	local buf = look and look.buf
+	local preview = (list.files or buf) and not (look and look.preview == false)
 	local w = open_windows(title, typed)
+	w.buf = buf
 	local at, top, opening = 1, 1, false
 	layout(w, preview)
 	list:query(w.input:text())
@@ -114,6 +128,7 @@ function M.pick(title, list, typed, look)
 		at = math.max(1, math.min(at, found))
 		top = math.max(at - rows + 1, math.min(top, at), 1)
 		local items = list:items(top, top + rows - 1)
+		if buf then for _, it in ipairs(items) do it.line = it.n end end
 		local item = items[at - top + 1]
 		draw(w, found .. " / " .. total .. (list:done() and "" or " ..."), items, item)
 
@@ -151,6 +166,7 @@ end
 local parts = {
 	grep = require("grep"),
 	themes = require("theme"),
+	file_grep = require("file_grep"),
 	files = function(typed)
 		local file = M.pick("Find Files", jot.files({ hidden = opts.hidden, ignored = opts.ignored }), typed)
 		if file then jot.open(file.path) end

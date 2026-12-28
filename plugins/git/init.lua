@@ -218,7 +218,6 @@ function show_no_repository(err)
 end
 
 function commit(summary, description)
-	jot.print(string.format("Summary: %s | Description: %s", summary, description))
 	local result = repo.commit(summary, description)
 	if result ~= 0 then jot.print("E-git: " .. result) end
 end
